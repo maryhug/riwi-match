@@ -265,3 +265,52 @@ test("dashboard conserva comportamiento util en viewport movil", async ({ page }
   await expect(page.locator("main")).toBeVisible();
   await expect(page.getByLabel("Crear proceso")).toBeVisible();
 });
+
+test("la descripción nueva avisa que el match anterior se puede recalcular", async ({ page }) => {
+  await page.goto("/app/procesos/process-rematch");
+  const firstMatch = page.getByRole("button", { name: "Ejecutar análisis de match" });
+  await expect(firstMatch).toBeEnabled();
+  await firstMatch.click();
+  await expect(firstMatch).toBeDisabled();
+
+  await page.getByRole("button", { name: "Configuración", exact: true }).click();
+  const description = page.locator("#jd textarea");
+  await description.fill("Backend Engineer con Go y procesamiento en tiempo real.");
+  await page.getByRole("button", { name: "Guardar como nueva versión" }).click();
+  await expect(page.getByText("La descripción del cargo se actualizó")).toBeVisible();
+  await page.reload();
+  await expect(page.getByText(/Versión actual: 2.*Puedes reevaluar a 1 candidato/)).toBeVisible();
+  await page.getByRole("button", { name: "Ranking de candidatos", exact: true }).click();
+  const row = page.getByRole("row").filter({ hasText: "Ada Lovelace" });
+  await expect(row).toContainText("Descripción anterior · v1");
+  await page.getByRole("button", { name: "Volver a hacer match" }).click();
+  await expect(row).toContainText("62");
+  await expect(row).not.toContainText("Descripción anterior");
+  await expect(page.getByText("La descripción del cargo se actualizó")).toHaveCount(0);
+});
+
+test("el ranking tiene scroll horizontal interno sin desplazar todo el documento", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 620 });
+  await page.goto("/app/procesos/process-qa");
+  await page.getByRole("button", { name: "Ranking de candidatos", exact: true }).click();
+  const tableScroll = page.getByRole("table").locator("..");
+  await expect(tableScroll).toBeVisible();
+  const dimensions = await tableScroll.evaluate((table) => {
+    const root = document.documentElement;
+    table.scrollLeft = 200;
+    return {
+      viewport: root.clientWidth,
+      document: root.scrollWidth,
+      overscrollX: getComputedStyle(root).overscrollBehaviorX,
+      overscrollY: getComputedStyle(root).overscrollBehaviorY,
+      tableScroll: table.scrollLeft,
+    };
+  });
+  expect(dimensions.document).toBe(dimensions.viewport);
+  expect(dimensions.overscrollX).toBe("none");
+  expect(dimensions.overscrollY).toBe("none");
+  expect(dimensions.tableScroll).toBeGreaterThan(0);
+  await expect(page.getByRole("button", { name: /Opciones de/i })).toBeInViewport();
+});

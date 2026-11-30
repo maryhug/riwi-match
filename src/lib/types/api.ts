@@ -347,6 +347,8 @@ export interface CandidateListItem {
   status: CandidateStatus;
   match_percentage: number;
   match_category: MatchCategory | null;
+  match_jd_version?: number | null;
+  match_freshness?: "CURRENT" | "OUTDATED" | "UNKNOWN" | null;
   whatsapp_consent: WhatsAppConsentStatus;
   normalized_cv_url: string | null;
   normalized_cv_urls?: { es: string | null; en: string | null };
@@ -365,6 +367,7 @@ export interface CandidateListResponse {
   process_id: string;
   total: number;
   candidates: CandidateListItem[];
+  match_review?: { jd_version: number; eligible: number } | null;
 }
 
 /** GET /processes/{id}/candidates/{pcId} — shape distinto del item de lista */
@@ -586,6 +589,7 @@ export type TriggerMatchResponse =
       process_id: string;
       queued: number;
       tasks: Array<{ process_candidate_id: string; task_id: string }>;
+      failed?: number;
     };
 
 export interface MatchStatusResponse {

@@ -307,7 +307,7 @@ function Detalle() {
   });
 
   const isActiveProcessing =
-    progress?.stage === "MATCH_PROCESSING" ||
+    (progress?.counts?.match_processing ?? 0) > 0 ||
     progress?.stage === "CV_PROCESSING" ||
     (progress?.counts?.calls_active ?? 0) > 0 ||
     (progress?.counts?.profiling_active ?? 0) > 0;
@@ -390,10 +390,17 @@ function Detalle() {
   });
 
   const matchMutation = useMutation({
-    mutationFn: () => triggerMatch({ data: { processId: id } }),
+    mutationFn: (jdVersion?: number) => triggerMatch({ data: { processId: id, jdVersion } }),
     onSuccess: (res) => {
-      if ("tasks" in res) toast.success(`Match iniciado — ${res.queued} candidato(s) en cola`);
-      else toast.info(res.message);
+      if ("tasks" in res) {
+        if (res.failed) {
+          toast.warning(`Match iniciado para ${res.queued}. Puedes reintentar los que faltan.`);
+        } else {
+          toast.success(`Match iniciado — ${res.queued} candidato(s) en cola`);
+        }
+      } else {
+        toast.info(res.message);
+      }
       qc.invalidateQueries({ queryKey: ["process", id] });
       qc.invalidateQueries({ queryKey: ["process-progress", id] });
       qc.invalidateQueries({ queryKey: ["candidates", id] });
@@ -401,8 +408,11 @@ function Detalle() {
       qc.invalidateQueries({ queryKey: ["match-status", id] });
       qc.invalidateQueries({ queryKey: ["process-metrics", id] });
     },
-    onError: (err: unknown) =>
-      toast.error(err instanceof Error ? err.message : "No se pudo iniciar el match"),
+    onError: (err: unknown) => {
+      toast.error(err instanceof Error ? err.message : "No se pudo iniciar el match");
+      qc.invalidateQueries({ queryKey: ["process", id] });
+      qc.invalidateQueries({ queryKey: ["candidates", id] });
+    },
   });
 
   const statusMutation = useMutation({
@@ -482,19 +492,32 @@ function Detalle() {
   );
   const canAnalyzeCVs =
     isActive && candidates.some((candidate) => ["LOADED", "CV_ERROR"].includes(candidate.status));
+  const matchInProgress = (progress?.counts?.match_processing ?? 0) > 0;
+  const hasPendingMatches = candidates.some((candidate) => candidate.status === "MATCH_PENDING");
   const canRunMatch =
     !!process.job_description &&
     isActive &&
+    hasPendingMatches &&
     !hasUnanalyzedCVs &&
     progress?.stage !== "CV_PROCESSING" &&
-    progress?.stage !== "MATCH_PROCESSING";
+    !matchInProgress;
   const matchDisabledReason = !process.job_description
     ? "El proceso necesita una Job Description"
     : hasUnanalyzedCVs
       ? "Analiza todos los CVs antes de ejecutar el match"
-      : progress?.stage === "CV_PROCESSING" || progress?.stage === "MATCH_PROCESSING"
+      : progress?.stage === "CV_PROCESSING" || matchInProgress
         ? "Hay un análisis en curso"
-        : undefined;
+        : !hasPendingMatches
+          ? "No hay candidatos pendientes de match"
+          : undefined;
+  const matchReview = candidatesData?.match_review;
+  const reviewIsCurrent = matchReview?.jd_version === process.job_description?.version;
+  const rematchCount = reviewIsCurrent ? (matchReview?.eligible ?? 0) : 0;
+  const hasPreviousResults = candidates.some(
+    (candidate) =>
+      candidate.status !== "DISCARDED" &&
+      (candidate.match_freshness === "OUTDATED" || candidate.match_freshness === "UNKNOWN"),
+  );
 
   return (
     <div className="space-y-6">
@@ -507,9 +530,9 @@ function Detalle() {
 
       <GlassCard className="p-6">
         <div className="flex flex-wrap items-start justify-between gap-4">
-          <div>
-            <div className="flex items-center gap-2">
-              <h1 className="text-2xl font-bold tracking-tight">{process.name}</h1>
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="break-words text-2xl font-bold tracking-tight">{process.name}</h1>
               <span className="px-2 py-1 rounded-md text-[10px] font-semibold bg-primary/15 text-primary">
                 {progress?.stage_label ?? PROCESS_STATUS_LABEL[process.status]}
               </span>
@@ -534,13 +557,15 @@ function Detalle() {
               {analyzeMutation.isPending ? "Analizando CVs…" : "Analizar CVs"}
             </button>
             <button
-              onClick={() => matchMutation.mutate()}
+              onClick={() => matchMutation.mutate(undefined)}
               disabled={!canRunMatch || matchMutation.isPending || analyzeMutation.isPending}
               title={matchDisabledReason}
               className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-primary text-primary-foreground text-sm font-semibold disabled:opacity-40"
             >
               <PlayCircle className="h-4 w-4" />{" "}
-              {matchMutation.isPending ? "Iniciando…" : "Ejecutar análisis de match"}
+              {matchMutation.isPending && matchMutation.variables === undefined
+                ? "Iniciando…"
+                : "Ejecutar análisis de match"}
             </button>
             <button
               onClick={() => setUploadOpen(true)}
@@ -566,6 +591,39 @@ function Detalle() {
             ) : null}
           </div>
         </div>
+
+        {matchReview && reviewIsCurrent && hasPreviousResults && (
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-warning/50 bg-warning/10 p-3">
+            <div className="flex min-w-0 items-start gap-2" role="status">
+              <AlertTriangle
+                className="mt-0.5 h-4 w-4 shrink-0 text-foreground"
+                aria-hidden="true"
+              />
+              <div className="min-w-0">
+                <p className="text-sm font-semibold">La descripción del cargo se actualizó</p>
+                <p className="mt-0.5 text-xs text-muted-foreground">
+                  Versión actual: {matchReview.jd_version}.{" "}
+                  {rematchCount === 1
+                    ? "Puedes reevaluar a 1 candidato."
+                    : rematchCount > 1
+                      ? `Puedes reevaluar a ${rematchCount} candidatos.`
+                      : "Hay resultados anteriores o sin versión confirmada."}
+                </p>
+              </div>
+            </div>
+            {isActive && rematchCount > 0 && (
+              <button
+                type="button"
+                onClick={() => matchMutation.mutate(matchReview.jd_version)}
+                disabled={matchInProgress || matchMutation.isPending}
+                className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-40"
+              >
+                <RotateCcw className="h-4 w-4" aria-hidden="true" />
+                {matchMutation.isPending ? "Iniciando…" : "Volver a hacer match"}
+              </button>
+            )}
+          </div>
+        )}
 
         {progress?.stage === "MATCH_PROCESSING" && matchStatus && !matchStatus.is_complete && (
           <div className="mt-4">
@@ -602,7 +660,7 @@ function Detalle() {
             <div />
           )}
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <a
               href={`/dl/export/ranking/${id}`}
               target="_blank"
@@ -623,13 +681,13 @@ function Detalle() {
         </div>
       </GlassCard>
 
-      <div className="flex items-center gap-1 border-b border-border/50">
+      <div className="flex max-w-full items-center gap-1 overflow-x-auto overscroll-x-none border-b border-border/50">
         {tabs.map((t) => (
           <button
             key={t}
             onClick={() => setTab(t)}
             className={cn(
-              "px-4 py-2.5 text-sm font-medium border-b-2 transition-colors",
+              "shrink-0 border-b-2 px-3 py-2.5 text-sm font-medium transition-colors sm:px-4",
               tab === t
                 ? "border-primary text-foreground"
                 : "border-transparent text-muted-foreground hover:text-foreground",
@@ -1558,7 +1616,7 @@ function RankingTab({
               </div>
             ) : (
               <>
-                <div className="overflow-x-auto">
+                <div className="overflow-x-auto overscroll-x-none">
                   <table className="w-full text-sm">
                     <thead>
                       <tr className="text-xs uppercase tracking-wider text-muted-foreground bg-background/30">
@@ -1587,6 +1645,7 @@ function RankingTab({
                             <td className="px-4 py-3" onClick={(e) => e.stopPropagation()}>
                               <input
                                 type="checkbox"
+                                aria-label={`Seleccionar a ${c.name}`}
                                 checked={selected.has(c.process_candidate_id)}
                                 onChange={() => toggleSelect(c.process_candidate_id)}
                                 className="h-3.5 w-3.5"
@@ -1607,6 +1666,16 @@ function RankingTab({
                             </td>
                             <td className="px-3 py-3">
                               <MatchRing pct={c.match_percentage} category={c.match_category} />
+                              {c.match_freshness === "OUTDATED" && (
+                                <p className="mt-1 text-xs text-muted-foreground">
+                                  Descripción anterior · v{c.match_jd_version}
+                                </p>
+                              )}
+                              {c.match_freshness === "UNKNOWN" && (
+                                <p className="mt-1 text-xs text-muted-foreground">
+                                  Versión sin confirmar
+                                </p>
+                              )}
                             </td>
                             <td className="px-3 py-3">
                               {c.match_category ? (
@@ -1738,7 +1807,7 @@ function RankingTab({
             </div>
           ) : (
             <>
-              <div className="overflow-x-auto">
+              <div className="overflow-x-auto overscroll-x-none">
                 <table className="w-full text-sm">
                   <thead>
                     <tr className="text-xs uppercase tracking-wider text-muted-foreground bg-background/30">
@@ -2472,6 +2541,7 @@ function ConfigTab({
       qc.invalidateQueries({ queryKey: ["job-descriptions", processId] });
       qc.invalidateQueries({ queryKey: ["process", processId] });
       qc.invalidateQueries({ queryKey: ["process-progress", processId] });
+      qc.invalidateQueries({ queryKey: ["candidates", processId] });
     },
     onError: (err: unknown) =>
       toast.error(err instanceof Error ? err.message : "No se pudo guardar la JD"),

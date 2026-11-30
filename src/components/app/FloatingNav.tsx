@@ -51,8 +51,8 @@ const items: { to: string; label: string; icon: typeof Briefcase; roles: UserRol
 const wrapperPos: Record<NavPosition, string> = {
   top: "top-4 left-1/2 -translate-x-1/2 flex-row",
   bottom: "bottom-4 left-1/2 -translate-x-1/2 flex-row",
-  left: "left-4 top-1/2 -translate-y-1/2 flex-col",
-  right: "right-4 top-1/2 -translate-y-1/2 flex-col",
+  left: "left-1 top-1/2 -translate-y-1/2 flex-col md:left-4",
+  right: "right-1 top-1/2 -translate-y-1/2 flex-col md:right-4",
 };
 
 const moveOptions: { pos: NavPosition; label: string; icon: typeof ChevronUp }[] = [
@@ -78,7 +78,7 @@ export function FloatingNav() {
   const buttonText = isSets ? "Nuevo set" : "Crear proceso";
 
   const pillClass = cn(
-    "flex items-center gap-1 rounded-full border border-border/60 bg-card/85 p-1.5 shadow-sm backdrop-blur-xl",
+    "flex items-center gap-1 rounded-full border border-border/60 bg-card/85 p-1 shadow-sm backdrop-blur-xl md:p-1.5",
     isVertical && "flex-col",
   );
 
@@ -98,14 +98,14 @@ export function FloatingNav() {
   return (
     <div
       className={cn(
-        "fixed z-40 flex gap-3 items-center",
+        "fixed z-40 flex items-center gap-1 md:gap-3",
         "transition-all duration-500 ease-[cubic-bezier(0.34,1.56,0.64,1)]",
         wrapperPos[navPosition],
       )}
       style={{ willChange: "transform" }}
     >
       <div
-        className={cn("flex gap-3 items-center", isVertical ? "flex-col" : "flex-row")}
+        className={cn("flex items-center gap-1 md:gap-3", isVertical ? "flex-col" : "flex-row")}
         onMouseLeave={() => setNavExpanded(false)}
       >
         {/* Separated "add" / brand button */}
@@ -113,13 +113,13 @@ export function FloatingNav() {
           to={isSets ? "/app/sets/nuevo" : "/app/procesos/nuevo"}
           className={cn(
             "flex shrink-0 items-center justify-center rounded-full border border-border/60 bg-primary text-primary-foreground shadow-sm hover:scale-105 transition-all duration-300",
-            isVertical ? "h-12 w-12" : "h-12 px-3.5 group/btn",
+            isVertical ? "h-11 w-11 md:h-12 md:w-12" : "group/btn h-12 px-2 md:px-3.5",
           )}
           aria-label={buttonText}
         >
           <Plus className="h-5 w-5 shrink-0" />
           {!isVertical && (
-            <span className="overflow-hidden whitespace-nowrap transition-all duration-300 text-sm font-medium max-w-0 opacity-0 ml-0 group-hover/btn:max-w-28 group-hover/btn:opacity-100 group-hover/btn:ml-2">
+            <span className="ml-0 hidden max-w-0 overflow-hidden whitespace-nowrap text-sm font-medium opacity-0 transition-all duration-300 md:inline group-hover/btn:ml-2 group-hover/btn:max-w-28 group-hover/btn:opacity-100">
               {buttonText}
             </span>
           )}
@@ -150,7 +150,7 @@ export function FloatingNav() {
                     active
                       ? "bg-primary text-primary-foreground shadow-sm"
                       : "text-muted-foreground hover:bg-muted hover:text-foreground",
-                    isVertical ? "absolute" : "relative px-2",
+                    isVertical ? "absolute" : "relative px-1 md:px-2",
                     isLeft && isVertical ? "left-0" : "",
                     isRight && isVertical ? "right-0" : "",
                   )}
@@ -159,7 +159,7 @@ export function FloatingNav() {
                   <div
                     className={cn(
                       "grid h-9 shrink-0 place-items-center transition-all duration-300 ease-in-out",
-                      isVertical ? "w-9" : "w-5 mr-2",
+                      isVertical ? "w-9" : "w-5 md:mr-2",
                       isLeft && isVertical
                         ? "order-1"
                         : isRight && isVertical
@@ -171,7 +171,7 @@ export function FloatingNav() {
                   </div>
                   <span
                     className={cn(
-                      "whitespace-nowrap font-medium text-sm transition-all duration-300 ease-in-out",
+                      "hidden whitespace-nowrap text-sm font-medium transition-all duration-300 ease-in-out md:inline",
                       !isVertical &&
                         (active
                           ? "max-w-24 opacity-100 pr-1.5"

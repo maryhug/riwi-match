@@ -163,6 +163,8 @@
 
   html {
     scroll-behavior: smooth;
+    overscroll-behavior: none;
+    overflow-x: clip;
   }
 
   body {
@@ -175,6 +177,27 @@
       radial-gradient(at 12% 88%, var(--mesh-4) 0px, transparent 45%);
     background-attachment: fixed;
     min-height: 100vh;
+    min-height: 100dvh;
+    overscroll-behavior: none;
+  }
+}
+
+@supports not (overscroll-behavior: none) {
+  .app-shell {
+    position: fixed;
+    inset: 0;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .app-scroll-content {
+    width: auto;
+    min-height: 0;
+    margin: 0.5rem clamp(0.5rem, 2vw, 1rem);
+    overflow: auto;
+    border: 1px solid var(--color-border);
+    border-radius: 1.5rem;
+    background: var(--color-background);
   }
 }
 

@@ -34,15 +34,15 @@ function LayoutInner() {
   return (
     <div
       className={cn(
-        "min-h-screen w-full flex flex-col transition-[padding] duration-500",
+        "app-shell flex min-h-dvh w-full min-w-0 flex-col overflow-x-clip transition-[padding] duration-500",
         topOffset && "pt-20",
         navPosition === "bottom" && "pb-24",
-        navPosition === "left" && "pl-28",
-        navPosition === "right" && "pr-28",
+        navPosition === "left" && "pl-14 md:pl-28",
+        navPosition === "right" && "pr-14 md:pr-28",
       )}
     >
       <Topbar />
-      <main className="flex-1 p-6 lg:p-8">
+      <main className="app-scroll-content w-full min-w-0 flex-1 p-4 sm:p-6 lg:p-8">
         <Outlet />
       </main>
       <FloatingNav />
