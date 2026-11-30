@@ -404,7 +404,7 @@ export function Topbar() {
                 key={i}
                 className={cn("min-w-0 items-center gap-1", isLast ? "flex" : "hidden sm:flex")}
               >
-                {i > 0 && <span className="text-muted-foreground/40">/</span>}
+                {i > 0 && <span className="hidden text-muted-foreground/40 sm:inline">/</span>}
                 <BreadcrumbItem seg={seg} prevSeg={prevSeg} href={href} isLast={isLast} />
               </span>
             );
