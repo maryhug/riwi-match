@@ -129,6 +129,10 @@ const candidate = {
   breakdown: {},
 };
 
+const rematchProcess = "/api/v1/processes/process-rematch";
+const rematchDescriptions = [{ ...processDetail.job_description }];
+let matchedDescription = null;
+
 const questionSet = {
   id: "set-qa",
   name: "Set tecnico QA",
@@ -177,7 +181,7 @@ function json(response, status = 200) {
   return { status, body: JSON.stringify(response) };
 }
 
-function responseFor(method, pathname, searchParams) {
+function responseFor(method, pathname, searchParams, body) {
   if (pathname === "/health") return json({ status: "ok" });
   if (method === "GET" && pathname === "/api/v1/auth/orbita/authorize-url") {
     const state = searchParams.get("state") ?? "";
@@ -266,6 +270,59 @@ function responseFor(method, pathname, searchParams) {
       ],
     });
   if (pathname === "/api/v1/processes") return json({ total: 1, processes: [processItem] });
+  if (pathname === rematchProcess || pathname.startsWith(`${rematchProcess}/`)) {
+    const description = rematchDescriptions.at(-1);
+    const processId = "process-rematch";
+    const outdated =
+      matchedDescription !== null && matchedDescription.version !== description.version;
+    if (pathname === rematchProcess)
+      return json({ ...processDetail, process_id: processId, job_description: description });
+    if (pathname === `${rematchProcess}/job-description` && method === "POST") {
+      const next = {
+        ...description,
+        jd_id: `jd-qa-${description.version + 1}`,
+        version: description.version + 1,
+        jd_raw_text: body.jd_raw_text,
+      };
+      rematchDescriptions.push(next);
+      return json(next, 201);
+    }
+    if (pathname === `${rematchProcess}/job-descriptions`)
+      return json([...rematchDescriptions].reverse());
+    if (pathname === `${rematchProcess}/match` && method === "POST") {
+      if (
+        matchedDescription &&
+        (body?.mode !== "rematch" || body.jd_version !== description.version)
+      )
+        return json({ detail: "Se esperaba el modo y la versión de reevaluación" }, 409);
+      matchedDescription = description;
+      return json({
+        process_id: processId,
+        queued: 1,
+        tasks: [{ process_candidate_id: candidate.process_candidate_id, task_id: "match-qa" }],
+      });
+    }
+    if (pathname === `${rematchProcess}/candidates`)
+      return json({
+        process_id: processId,
+        total: 1,
+        match_review: { jd_version: description.version, eligible: outdated ? 1 : 0 },
+        candidates: [
+          {
+            ...candidate,
+            status: matchedDescription ? "MATCHED" : "MATCH_PENDING",
+            match_percentage: matchedDescription ? (matchedDescription.version === 1 ? 91 : 62) : 0,
+            match_jd_version: matchedDescription?.version ?? null,
+            match_freshness: matchedDescription ? (outdated ? "OUTDATED" : "CURRENT") : null,
+          },
+        ],
+      });
+    return responseFor(
+      method,
+      pathname.replace(rematchProcess, "/api/v1/processes/process-qa"),
+      searchParams,
+    );
+  }
   if (pathname === "/api/v1/processes/process-qa") return json(processDetail);
   if (pathname === "/api/v1/processes/process-qa/ai-prompts")
     return json({ prompts: processPrompts });
@@ -405,10 +462,16 @@ function responseFor(method, pathname, searchParams) {
   return json({ detail: `Mock no implementado: ${method} ${pathname}` }, 404);
 }
 
-const server = createServer((request, response) => {
+const server = createServer(async (request, response) => {
   const url = new URL(request.url ?? "/", "http://127.0.0.1:9090");
   process.stdout.write(`[mock-api] ${request.method ?? "GET"} ${url.pathname}\n`);
-  const result = responseFor(request.method ?? "GET", url.pathname, url.searchParams);
+  let body;
+  if (request.method === "POST" && url.pathname.startsWith(`${rematchProcess}/`)) {
+    let raw = "";
+    for await (const chunk of request) raw += chunk;
+    if (raw) body = JSON.parse(raw);
+  }
+  const result = responseFor(request.method ?? "GET", url.pathname, url.searchParams, body);
   response.writeHead(result.status, { "content-type": "application/json; charset=utf-8" });
   response.end(result.body);
 });

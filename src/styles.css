@@ -163,6 +163,8 @@
 
   html {
     scroll-behavior: smooth;
+    overscroll-behavior: none;
+    overflow-x: clip;
   }
 
   body {
@@ -175,6 +177,8 @@
       radial-gradient(at 12% 88%, var(--mesh-4) 0px, transparent 45%);
     background-attachment: fixed;
     min-height: 100vh;
+    min-height: 100dvh;
+    overscroll-behavior: none;
   }
 }
 

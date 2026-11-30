@@ -95,7 +95,7 @@ function BreadcrumbItem({
     <Link
       to={href as never}
       className={cn(
-        "rounded-full px-2 py-0.5 transition hover:bg-muted hover:text-foreground max-w-[220px] truncate inline-block align-middle",
+        "inline-block min-w-0 max-w-[220px] truncate rounded-full px-2 py-0.5 align-middle transition hover:bg-muted hover:text-foreground",
         isLast ? "font-semibold text-foreground" : "text-muted-foreground",
       )}
       title={label}
@@ -387,9 +387,12 @@ export function Topbar() {
         navPosition !== "top" && "pt-4 lg:pt-5",
       )}
     >
-      <div className="flex items-center gap-3 px-3 py-2 rounded-full border border-border/60 bg-card/80 shadow-lg backdrop-blur-xl">
+      <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-border/60 bg-card/80 px-3 py-2 shadow-lg backdrop-blur-xl sm:gap-3 sm:rounded-full">
         {/* Breadcrumbs */}
-        <nav className="flex items-center gap-1 text-sm pl-2 shrink-0">
+        <nav
+          aria-label="Ruta actual"
+          className="flex min-w-0 flex-1 items-center gap-1 pl-2 text-sm sm:flex-none sm:max-w-[45%]"
+        >
           {segments.map((seg, i) => {
             const prevSeg = i > 0 ? segments[i - 1] : undefined;
             const isLast = i === segments.length - 1;
@@ -397,7 +400,10 @@ export function Topbar() {
             const href =
               !isLast && breadcrumbHrefOverrides[seg] ? breadcrumbHrefOverrides[seg] : rawHref;
             return (
-              <span key={i} className="flex items-center gap-1">
+              <span
+                key={i}
+                className={cn("min-w-0 items-center gap-1", isLast ? "flex" : "hidden sm:flex")}
+              >
                 {i > 0 && <span className="text-muted-foreground/40">/</span>}
                 <BreadcrumbItem seg={seg} prevSeg={prevSeg} href={href} isLast={isLast} />
               </span>
@@ -406,8 +412,8 @@ export function Topbar() {
         </nav>
 
         {/* Search — oculta en flujos de edición enfocados (ver hideSearch) */}
-        <div className="flex-1 min-w-0">
-          {!hideSearch && (
+        {!hideSearch && (
+          <div className="order-last min-w-0 basis-full sm:order-none sm:flex-1 sm:basis-auto">
             <form
               className="relative"
               onSubmit={(event) => {
@@ -424,17 +430,17 @@ export function Topbar() {
                 className="w-full pl-9 pr-3 py-2 text-sm rounded-full bg-muted/60 border border-transparent focus:outline-none focus:ring-2 focus:ring-primary/30 placeholder:text-muted-foreground"
               />
             </form>
-          )}
-        </div>
+          </div>
+        )}
 
-        <div className="flex items-center gap-1.5 ml-auto">
+        <div className="ml-auto flex shrink-0 items-center gap-1.5">
           {/* Usuario y rol */}
           <div
             className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-primary/10 text-primary text-sm font-medium"
             title={user ? `${user.name} ${user.last_name} (${user.email})` : undefined}
           >
             <span className="h-2 w-2 rounded-full bg-primary" />
-            <span className="hidden sm:inline">
+            <span className="hidden max-w-40 truncate lg:inline">
               {user ? `${user.name} · ${USER_ROLE_LABEL[user.role]}` : "…"}
             </span>
           </div>
